@@ -160,6 +160,12 @@ def basis_function(degree, knot_vector, span, knot):
     right = [0.0 for _ in range(degree + 1)]
     N = [1.0 for _ in range(degree + 1)]  # N[0] = 1.0 by definition
 
+    # At the right endpoint, the recurrence denominator can vanish when the end knot
+    # has multiplicity greater than degree + 1. Endpoint interpolation still applies,
+    # so the last basis function is 1 and the others are 0.
+    if span + 1 < len(knot_vector) and knot == knot_vector[span + 1]:
+        return [0.0 for _ in range(degree)] + [1.0]
+
     for j in range(1, degree + 1):
         left[j] = knot - knot_vector[span + 1 - j]
         right[j] = knot_vector[span + j] - knot
