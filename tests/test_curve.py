@@ -5,6 +5,7 @@ Requires "pytest" to run.
 
 from pytest import fixture, mark
 from geomdl import BSpline
+from geomdl import NURBS
 from geomdl import evaluators
 from geomdl import helpers
 from geomdl import convert
@@ -289,3 +290,17 @@ def test_bspline_curve2d_eval_kv_norm2(spline_curve_kv_norm2, param, res):
 
     assert abs(evalpt[0] - res[0]) < GEOMDL_DELTA
     assert abs(evalpt[1] - res[1]) < GEOMDL_DELTA
+
+
+def test_nurbs_curve_evaluate_single_right_endpoint_zero_length_span():
+    curve = NURBS.Curve()
+    curve.degree = 2
+    curve.ctrlpts = [[-2.0, -4.0, 0.0], [-1.0, -4.0, 2.0], [0.0, -4.0, 0.0], [1.0, -4.0, 0.0], [2.0, -4.0, 0.0]]
+    curve.weights = [1, 1, 1, 1, 1]
+    curve.knotvector = [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0]
+
+    evalpt = curve.evaluate_single(1.0)
+
+    assert abs(evalpt[0] - 2.0) < GEOMDL_DELTA
+    assert abs(evalpt[1] + 4.0) < GEOMDL_DELTA
+    assert abs(evalpt[2]) < GEOMDL_DELTA

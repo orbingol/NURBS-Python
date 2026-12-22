@@ -157,3 +157,16 @@ def test_basis_function_ders_one():
     assert abs(to_check[2][0] - result[2][0]) < GEOMDL_DELTA
     assert abs(to_check[2][1] - result[2][1]) < GEOMDL_DELTA
     assert abs(to_check[2][2] - result[2][2]) < GEOMDL_DELTA
+
+
+def test_basis_function_right_endpoint_zero_length_span():
+    degree = 2
+    knot_vector = [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0]
+    span = 4
+    knot = 1.0
+
+    to_check = helpers.basis_function(degree, knot_vector, span, knot)
+    result = [0.0, 0.0, 1.0]
+
+    for i in range(degree + 1):
+        assert abs(to_check[i] - result[i]) < GEOMDL_DELTA
