@@ -304,4 +304,3 @@ def test_nurbs_curve_evaluate_single_right_endpoint_zero_length_span():
     assert abs(evalpt[0] - 2.0) < GEOMDL_DELTA
     assert abs(evalpt[1] + 4.0) < GEOMDL_DELTA
     assert abs(evalpt[2]) < GEOMDL_DELTA
-

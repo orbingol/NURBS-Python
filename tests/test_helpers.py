@@ -170,4 +170,3 @@ def test_basis_function_right_endpoint_zero_length_span():
 
     for i in range(degree + 1):
         assert abs(to_check[i] - result[i]) < GEOMDL_DELTA
-
