@@ -332,52 +332,46 @@ class SplineGeometry(Geometry):
         self._kv_normalize = kwargs.get("normalize_kv", True)  # flag to control knot vector normalization
 
     def __eq__(self, other):
-        if not hasattr(other, "_pdim"):
-            return False
-        if not hasattr(other, "_degree") or not hasattr(other, "_knot_vector") or not hasattr(other, "_control_points"):
-            return False
-        if self.pdimension != other.pdimension:
-            return False
-        if self.rational != other.rational:
-            return False
+        if not isinstance(other, SplineGeometry):
+            return NotImplemented
         try:
-            for s, o in zip(self._control_points_size, other._control_points_size):
-                if s != o:
-                    return False
-            chk_degree = []
-            for s, o in zip(self._degree, other._degree):
-                tmp = True if s == o else False
-                chk_degree.append(tmp)
-            if not all(chk_degree):
+            if self.pdimension != other.pdimension:
                 return False
-            chk_kv = []
+            if self.rational != other.rational:
+                return False
+            if self.dimension != other.dimension:
+                return False
+            if len(self._control_points_size) != len(other._control_points_size) or any(
+                s != o for s, o in zip(self._control_points_size, other._control_points_size)
+            ):
+                return False
+            if len(self._degree) != len(other._degree) or any(s != o for s, o in zip(self._degree, other._degree)):
+                return False
+            if len(self._knot_vector) != len(other._knot_vector):
+                return False
+            if len(self._control_points) != len(other._control_points):
+                return False
+            precision = min(self._precision, other._precision)
+            tol = 10.0 ** (-max(precision, 0))
             for sk, ok in zip(self._knot_vector, other._knot_vector):
                 if len(sk) != len(ok):
                     return False
-                chk = []
-                for s, o in zip(sk, ok):
-                    tmp = True if abs(s - o) < self._precision else False
-                    chk.append(tmp)
-                chk_kv.append(all(chk))
-            if not all(chk_kv):
-                return False
-            chk_ctrlpts = []
-            for sk, ok in zip(self._control_points, other._control_points):
-                if len(sk) != len(ok):
+                if not all(math.isclose(s, o, rel_tol=0.0, abs_tol=tol) for s, o in zip(sk, ok)):
                     return False
-                chk = []
-                for s, o in zip(sk, ok):
-                    tmp = True if abs(s - o) < self._precision else False
-                    chk.append(tmp)
-                chk_ctrlpts.append(all(chk))
-            if not all(chk_kv):
-                return False
-        except Exception:
+            for sp, op in zip(self._control_points, other._control_points):
+                if len(sp) != len(op):
+                    return False
+                if not all(math.isclose(s, o, rel_tol=0.0, abs_tol=tol) for s, o in zip(sp, op)):
+                    return False
+        except (TypeError, ValueError):
             return False
         return True
 
     def __ne__(self, other):
-        return not self.__eq__(other)
+        eq = self.__eq__(other)
+        if eq is NotImplemented:
+            return NotImplemented
+        return not eq
 
     @property
     def rational(self):
