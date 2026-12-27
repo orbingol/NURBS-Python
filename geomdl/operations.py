@@ -16,6 +16,21 @@ from .exceptions import GeomdlException
 from ._utilities import export
 
 
+def _validate_param_in_domain(param, domain, axis_label="", allow_upper=False):
+    prefix = axis_label + "-" if axis_label else ""
+    if isinstance(param, bool) or not isinstance(param, (int, float)):
+        raise GeomdlException(
+            "Parameter " + str(param) + " is not a valid numeric value for the " + prefix + "domain " + str(domain),
+            data=dict(param=param, domain=domain),
+        )
+    valid = (domain[0] <= param <= domain[1]) if allow_upper else (domain[0] <= param < domain[1])
+    if not valid:
+        raise GeomdlException(
+            "Parameter " + str(param) + " is outside the " + prefix + "domain " + str(domain),
+            data=dict(param=param, domain=domain),
+        )
+
+
 @export
 def insert_knot(obj, param, num, **kwargs):
     """Inserts knots n-times to a spline geometry.
@@ -68,6 +83,23 @@ def insert_knot(obj, param, num, **kwargs):
                 raise GeomdlException(
                     "Number of insertions must be a positive integer value", data=dict(idx=idx, num=val)
                 )
+
+    # Validate active knot insertion parameters against domain before mutating obj
+    if isinstance(obj, abstract.Curve):
+        if param[0] is not None and num[0] > 0:
+            _validate_param_in_domain(param[0], obj.domain)
+    elif isinstance(obj, abstract.Surface):
+        if param[0] is not None and num[0] > 0:
+            _validate_param_in_domain(param[0], obj.domain[0], "u")
+        if param[1] is not None and num[1] > 0:
+            _validate_param_in_domain(param[1], obj.domain[1], "v")
+    elif isinstance(obj, abstract.Volume):
+        if param[0] is not None and num[0] > 0:
+            _validate_param_in_domain(param[0], obj.domain[0], "u")
+        if param[1] is not None and num[1] > 0:
+            _validate_param_in_domain(param[1], obj.domain[1], "v")
+        if param[2] is not None and num[2] > 0:
+            _validate_param_in_domain(param[2], obj.domain[2], "w")
 
     # Start curve knot insertion
     if isinstance(obj, abstract.Curve):
@@ -992,6 +1024,8 @@ def split_curve(obj, param, **kwargs):
     if param == obj.domain[0] or param == obj.domain[1]:
         raise GeomdlException("Cannot split from the domain edge")
 
+    _validate_param_in_domain(param, obj.domain)
+
     # Keyword arguments
     span_func = kwargs.get("find_span_func", helpers.find_span_linear)  # FindSpan implementation
     insert_knot_func = kwargs.get("insert_knot_func", insert_knot)  # Knot insertion algorithm
@@ -1157,6 +1191,8 @@ def split_surface_u(obj, param, **kwargs):
     if param == obj.domain[0][0] or param == obj.domain[0][1]:
         raise GeomdlException("Cannot split from the u-domain edge")
 
+    _validate_param_in_domain(param, obj.domain[0], "u")
+
     # Keyword arguments
     span_func = kwargs.get("find_span_func", helpers.find_span_linear)  # FindSpan implementation
     insert_knot_func = kwargs.get("insert_knot_func", insert_knot)  # Knot insertion algorithm
@@ -1229,6 +1265,8 @@ def split_surface_v(obj, param, **kwargs):
 
     if param == obj.domain[1][0] or param == obj.domain[1][1]:
         raise GeomdlException("Cannot split from the v-domain edge")
+
+    _validate_param_in_domain(param, obj.domain[1], "v")
 
     # Keyword arguments
     span_func = kwargs.get("find_span_func", helpers.find_span_linear)  # FindSpan implementation

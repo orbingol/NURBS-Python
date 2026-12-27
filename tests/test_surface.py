@@ -3,11 +3,14 @@
 Requires "pytest" to run.
 """
 
-from pytest import fixture, mark
+from pytest import fixture, mark, raises
 from geomdl import BSpline
+from geomdl import NURBS
 from geomdl import evaluators
 from geomdl import convert
 from geomdl import helpers
+from geomdl import operations
+from geomdl.exceptions import GeomdlException
 
 GEOMDL_DELTA = 0.001
 
@@ -295,3 +298,67 @@ def test_surface_bounding_box(spline_surf):
     assert abs(to_check[1][0] - result[1][0]) < GEOMDL_DELTA
     assert abs(to_check[1][1] - result[1][1]) < GEOMDL_DELTA
     assert abs(to_check[1][2] - result[1][2]) < GEOMDL_DELTA
+
+
+def _make_unclamped_degree4_surface():
+    surf = NURBS.Surface()
+    surf.degree_u = 4
+    surf.degree_v = 4
+    ctrlpts = [[float(2 * u), float(2 * v), 0.0, 1.0] for v in range(6) for u in range(6)]
+    surf.set_ctrlpts(ctrlpts, 6, 6)
+    surf.knotvector_u = [0.0, 0.0, 0.0, 0.0, 0.25, 0.5, 0.75, 1.0, 1.0, 1.0, 1.0]
+    surf.knotvector_v = [0.0, 0.0, 0.0, 0.0, 0.25, 0.5, 0.75, 1.0, 1.0, 1.0, 1.0]
+    return surf
+
+
+@mark.parametrize("param", [0.1, 0.9, float("nan")])
+def test_split_surface_u_outside_unclamped_domain(param):
+    surf = _make_unclamped_degree4_surface()
+    with raises(GeomdlException, match="outside the u-domain"):
+        operations.split_surface_u(surf, param)
+
+
+@mark.parametrize("param", [0.1, 0.9, float("nan")])
+def test_split_surface_v_outside_unclamped_domain(param):
+    surf = _make_unclamped_degree4_surface()
+    with raises(GeomdlException, match="outside the v-domain"):
+        operations.split_surface_v(surf, param)
+
+
+@mark.parametrize(
+    "param_pair",
+    [
+        ([0.1, None], [1, 0]),
+        ([0.75, None], [1, 0]),
+        ([0.9, None], [1, 0]),
+        ([None, 0.1], [0, 1]),
+        ([None, 0.75], [0, 1]),
+        ([None, 0.9], [0, 1]),
+        ([float("nan"), None], [1, 0]),
+    ],
+)
+def test_surface_insert_knot_outside_domain(param_pair):
+    surf = _make_unclamped_degree4_surface()
+    params, nums = param_pair
+    with raises(GeomdlException, match="outside the"):
+        operations.insert_knot(surf, params, nums)
+
+
+def test_surface_insert_knot_at_unclamped_lower_domain_bound_preserves_geometry():
+    surf = _make_unclamped_degree4_surface()
+    before = surf.evaluate_single([0.5, 0.5])
+    operations.insert_knot(surf, [0.25, 0.25], [1, 1])
+    assert helpers.find_multiplicity(0.25, surf.knotvector_u) == 2
+    assert helpers.find_multiplicity(0.25, surf.knotvector_v) == 2
+    after = surf.evaluate_single([0.5, 0.5])
+    for b, a in zip(before, after):
+        assert abs(b - a) < GEOMDL_DELTA
+    surf.evaluate()
+
+
+def test_surface_insert_knot_invalid_v_does_not_mutate_u():
+    surf = _make_unclamped_degree4_surface()
+    kv_u_before = list(surf.knotvector_u)
+    with raises(GeomdlException, match="outside the v-domain"):
+        operations.insert_knot(surf, [0.5, 0.1], [1, 1])
+    assert list(surf.knotvector_u) == kv_u_before

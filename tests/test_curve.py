@@ -3,12 +3,13 @@
 Requires "pytest" to run.
 """
 
-from pytest import fixture, mark
+from pytest import fixture, mark, raises
 from geomdl import BSpline
 from geomdl import evaluators
 from geomdl import helpers
 from geomdl import convert
 from geomdl import operations
+from geomdl.exceptions import GeomdlException
 
 GEOMDL_DELTA = 0.001
 
@@ -289,3 +290,32 @@ def test_bspline_curve2d_eval_kv_norm2(spline_curve_kv_norm2, param, res):
 
     assert abs(evalpt[0] - res[0]) < GEOMDL_DELTA
     assert abs(evalpt[1] - res[1]) < GEOMDL_DELTA
+
+
+@mark.parametrize("param", [-0.1, 1.1, float("nan")])
+def test_curve_split_and_insert_knot_outside_domain(spline_curve, param):
+    with raises(GeomdlException, match="outside the domain"):
+        operations.split_curve(spline_curve, param)
+    with raises(GeomdlException, match="outside the domain"):
+        operations.insert_knot(spline_curve, [param], [1])
+
+
+@mark.parametrize("param", [0.1, 0.9])
+def test_unclamped_curve_split_and_insert_knot_outside_domain(param):
+    curve = BSpline.Curve()
+    curve.degree = 3
+    curve.ctrlpts = [[0.0, 0.0], [1.0, 1.0], [2.0, 0.0], [3.0, 1.0], [4.0, 0.0]]
+    curve.knotvector = [0.0, 0.0, 0.0, 0.25, 0.5, 0.75, 1.0, 1.0, 1.0]
+    with raises(GeomdlException, match="outside the domain"):
+        operations.split_curve(curve, param)
+    with raises(GeomdlException, match="outside the domain"):
+        operations.insert_knot(curve, [param], [1])
+
+
+def test_unclamped_curve_insert_knot_upper_bound_rejected():
+    curve = BSpline.Curve()
+    curve.degree = 3
+    curve.ctrlpts = [[0.0, 0.0], [1.0, 1.0], [2.0, 0.0], [3.0, 1.0], [4.0, 0.0]]
+    curve.knotvector = [0.0, 0.0, 0.0, 0.25, 0.5, 0.75, 1.0, 1.0, 1.0]
+    with raises(GeomdlException, match="outside the domain"):
+        operations.insert_knot(curve, [0.75], [1])
